@@ -1,0 +1,10 @@
+import { Router } from "express";
+import multer from "multer"; import path from "path"; import Player from "../models/Player.js";
+const router=Router();
+const storage=multer.diskStorage({destination:"uploads/",filename:(_r,f,cb)=>cb(null,Date.now()+"-"+Math.round(Math.random()*1e9)+path.extname(f.originalname))});
+const upload=multer({storage,limits:{fileSize:5*1024*1024},fileFilter:(_r,f,cb)=>cb(null,/^image\/(jpeg|png|webp|gif)$/.test(f.mimetype))});
+router.get("/",async(_req,res)=>{try{res.json(await Player.find().populate("team","name").sort({createdAt:-1}));}catch(e){res.status(500).json({message:e.message});}});
+router.post("/",upload.single("photo"),async(req,res)=>{try{const {name,age,role,category,basePrice,registrationFee,paymentStatus}=req.body;if(!name?.trim())return res.status(400).json({message:"Player name is required"});const player=await Player.create({name,age:Number(age)||18,role,category,basePrice:Number(basePrice)||500,registrationFee:Number(registrationFee)||0,paymentStatus:paymentStatus||"Pending",photo:req.file?"/uploads/"+req.file.filename:""});res.status(201).json(player);}catch(e){res.status(400).json({message:e.message});}});
+router.patch("/:id/payment",async(req,res)=>{try{const player=await Player.findByIdAndUpdate(req.params.id,{paymentStatus:req.body.paymentStatus==="Paid"?"Paid":"Pending"},{new:true});if(!player)return res.status(404).json({message:"Player not found"});res.json(player);}catch(e){res.status(400).json({message:e.message});}});
+router.delete("/:id",async(req,res)=>{try{await Player.findByIdAndDelete(req.params.id);res.json({message:"Player deleted"});}catch(e){res.status(400).json({message:e.message});}});
+export default router;
